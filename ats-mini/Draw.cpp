@@ -88,8 +88,9 @@ bool drawStatus(int x, int y)
 
 static void drawTextBox(const char *text)
 {
-  const int left = MENU_OFFSET_X + MENU_WIDTH + 2;
-  const int width = 176;
+  const bool alt = (uiLayoutIdx == UI_SMETER);
+  const int left = alt ? (MENU_OFFSET_X + MENU_WIDTH + 2) : 4;
+  const int width = alt ? 176 : (V_MENU_X - 10);
   spr.fillSmoothRoundRect(left + 1, RDS_OFFSET_Y - 2, width - 2, 26, 4, TH.menu_bg);
   spr.setTextDatum(TC_DATUM);
   spr.setTextColor(TH.menu_item);
@@ -378,17 +379,16 @@ void drawDecor()
   uint16_t mid    = blend565(TH.bg, TH.menu_border, 150);
 
   // Big faint shapes
-  spr.fillTriangle(150, 169, 319, 169, 319, 36, faint);
-  spr.fillTriangle(90, 22, 230, 22, 90, 120, faint2);
+  spr.fillTriangle(0, 169, 210, 169, 0, 60, faint);
+  spr.fillTriangle(231, 36, 110, 36, 231, 128, faint2);
 
-  // Accent line under the top strip with a notch
-  spr.drawLine(92, 20, 319, 20, mid);
-  spr.fillTriangle(92, 20, 110, 20, 92, 28, TH.menu_border);
+  // Accent line under the top strip, with a notch at the sidebar
+  spr.drawLine(0, V_LINE_Y, V_MENU_X, V_LINE_Y, mid);
+  spr.fillTriangle(V_MENU_X - 18, V_LINE_Y, V_MENU_X, V_LINE_Y, V_MENU_X, V_LINE_Y + 9, TH.menu_border);
 
-  // Small bright cluster on the right
-  spr.fillTriangle(319, 80, 296, 104, 319, 104, mid);
-  spr.fillTriangle(300, 104, 276, 128, 300, 128, faint2);
-  spr.fillTriangle(319, 104, 308, 116, 319, 116, TH.menu_hl_bg);
+  // Bright corner triangles
+  spr.fillTriangle(0, V_LINE_Y, 22, V_LINE_Y, 0, V_LINE_Y + 12, TH.menu_border);
+  spr.fillTriangle(0, V_LINE_Y + 14, 9, V_LINE_Y + 14, 0, V_LINE_Y + 22, mid);
 }
 
 //
