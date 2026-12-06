@@ -6,6 +6,9 @@
 
 void drawLayoutDefault()
 {
+  // Violet triangles background
+  drawDecor();
+
   // Draw preferences write request icon
   drawSaveIndicator(SAVE_OFFSET_X, SAVE_OFFSET_Y);
 

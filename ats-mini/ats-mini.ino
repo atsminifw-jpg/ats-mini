@@ -259,6 +259,11 @@ void setup()
     ledcWrite(PIN_LCD_BL, currentBrt);
     delay(3000);
   }
+  else
+  {
+    ledcWrite(PIN_LCD_BL, currentBrt);
+    bootAnimation();
+  }
   drawScreen();
   ledcWrite(PIN_LCD_BL, currentBrt);
 

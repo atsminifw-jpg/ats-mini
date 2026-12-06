@@ -323,36 +323,143 @@ void drawScale(uint32_t freq)
   }
 }
 
-//
-// Draw S-meter
-//
-void drawSMeter(int strength, int x, int y)
+static uint16_t blend565(uint16_t a, uint16_t b, int t256)
 {
-  spr.drawTriangle(x + 1, y + 1, x + 11, y + 1, x + 6, y + 6, TH.smeter_icon);
-  spr.drawLine(x + 6, y + 1, x + 6, y + 14, TH.smeter_icon);
-
-  for(int i=0 ; i<17 ; i++)
-  {
-    if(i<10 && i<strength)
-      spr.fillRect(15+x + (i*4), 2+y, 2, 12, TH.smeter_bar);
-    else if(i<strength)
-      spr.fillRect(15+x + (i*4), 2+y, 2, 12, TH.smeter_bar_plus);
-    else
-      spr.fillRect(15+x + (i*4), 2+y, 2, 12, TH.smeter_bar_empty);
-  }
+  int ar=(a>>11)&31, ag=(a>>5)&63, ab=a&31;
+  int br=(b>>11)&31, bg=(b>>5)&63, bb=b&31;
+  return (uint16_t)((((ar*(256-t256)+br*t256)>>8)<<11) | (((ag*(256-t256)+bg*t256)>>8)<<5) | ((ab*(256-t256)+bb*t256)>>8));
 }
 
 //
-// Draw stereo indicator
+// Draw S-meter: rising triangle teeth, gradient to white, diamond icon, S9 marker
+//
+void drawSMeter(int strength, int x, int y)
+{
+  // Diamond icon
+  spr.fillTriangle(x+6, y,    x+1, y+7, x+11, y+7, TH.smeter_icon);
+  spr.fillTriangle(x+6, y+14, x+1, y+7, x+11, y+7, TH.smeter_icon);
+
+  for(int i=0 ; i<17 ; i++)
+  {
+    int h  = 4 + (i * 9) / 16;           // tooth height grows to the right
+    int bx = 15 + x + i*4;
+    uint16_t col;
+    if(i >= strength)  col = TH.smeter_bar_empty;
+    else if(i < 10)    col = blend565(TH.smeter_bar, TH.text, (i * 256) / 12);
+    else               col = TH.smeter_bar_plus;
+    spr.fillTriangle(bx, y+13, bx+3, y+13, bx+3, y+13-h, col);
+  }
+
+  // S9 marker (small triangle under the 10th tooth)
+  int mx = 15 + x + 9*4;
+  spr.fillTriangle(mx-1, y+17, mx+5, y+17, mx+2, y+14, TH.scale_pointer);
+}
+
+//
+// Draw stereo indicator (small diamond right of the meter)
 //
 void drawStereoIndicator(int x, int y, bool stereo)
 {
   if(stereo)
   {
-    // Split S-meter into two rows
-    spr.fillRect(15 + x, 7 + y, 4 * 17 - 2, 2, TH.bg);
+    int cx = 15 + x + 17*4 + 4, cy = y + 8;
+    spr.fillTriangle(cx, cy-5, cx-4, cy, cx+4, cy, TH.stereo_icon);
+    spr.fillTriangle(cx, cy+5, cx-4, cy, cx+4, cy, TH.stereo_icon);
   }
-  // Add an "else" statement here to draw a mono indicator
+}
+
+//
+// Decorative violet triangles (drawn first, under everything)
+//
+void drawDecor()
+{
+  uint16_t faint  = blend565(TH.bg, TH.menu_border, 40);
+  uint16_t faint2 = blend565(TH.bg, TH.menu_border, 70);
+  uint16_t mid    = blend565(TH.bg, TH.menu_border, 150);
+
+  // Big faint shapes
+  spr.fillTriangle(150, 169, 319, 169, 319, 36, faint);
+  spr.fillTriangle(90, 22, 230, 22, 90, 120, faint2);
+
+  // Accent line under the top strip with a notch
+  spr.drawLine(92, 20, 319, 20, mid);
+  spr.fillTriangle(92, 20, 110, 20, 92, 28, TH.menu_border);
+
+  // Small bright cluster on the right
+  spr.fillTriangle(319, 80, 296, 104, 319, 104, mid);
+  spr.fillTriangle(300, 104, 276, 128, 300, 128, faint2);
+  spr.fillTriangle(319, 104, 308, 116, 319, 116, TH.menu_hl_bg);
+}
+
+//
+// Boot animation: triangles fly in, outline grows, title fades in (~1.2 s)
+//
+static uint16_t fadeTo(uint16_t c, float t)
+{
+  return blend565(TH.bg, c, (int)(constrain(t, 0.f, 1.f) * 256));
+}
+
+static float easeOut(float t)
+{
+  t = constrain(t, 0.f, 1.f);
+  return 1.f - (1.f - t) * (1.f - t) * (1.f - t);
+}
+
+void bootAnimation()
+{
+  const int W = 320, FR = 50;
+
+  for(int f=0 ; f<FR ; f++)
+  {
+    spr.fillSprite(TH.bg);
+
+    // Triangles fly in from both sides
+    for(int i=0 ; i<7 ; i++)
+    {
+      float e = easeOut((f - i*2) / 20.0f);
+      int sz = 18 + i*7, y = 10 + i*22;
+      uint16_t c = fadeTo((i % 3 == 0) ? TH.menu_border : TH.menu_hl_bg, e);
+      if(i & 1)
+      {
+        int x = (int)(W + 40 - e * (W*0.55f + i*18));
+        spr.fillTriangle(x, y, x+sz, y-sz/2, x+sz, y+sz/2, c);
+      }
+      else
+      {
+        int x = (int)(-40 + e * (W*0.45f + i*18));
+        spr.fillTriangle(x, y, x-sz, y-sz/2, x-sz, y+sz/2, c);
+      }
+    }
+
+    // Growing triangle outline
+    float g = easeOut((f - 12) / 18.0f);
+    if(g > 0)
+    {
+      int cx = W/2, cy = 66, r = 10 + (int)(g * 34);
+      for(int k=0 ; k<3 ; k++)
+        spr.drawTriangle(cx, cy-r-k, cx-r-k, cy+(r*4)/5+k, cx+r+k, cy+(r*4)/5+k,
+                         blend565(TH.menu_item, TH.text, (int)(g*256)));
+      spr.fillTriangle(cx, cy-r/2, cx-r/2, cy+(r*2)/5, cx+r/2, cy+(r*2)/5,
+                       fadeTo(TH.smeter_bar, g));
+    }
+
+    // Title fade-in
+    float tx = easeOut((f - 28) / 14.0f);
+    if(tx > 0)
+    {
+      spr.setTextDatum(MC_DATUM);
+      spr.setTextColor(fadeTo(TH.text, tx));
+      spr.drawString("ATS MINI", W/2, 128, FONT_LARGE);
+      spr.setTextColor(fadeTo(TH.menu_item, tx));
+      spr.drawString("SI4732 RECEIVER", W/2, 152, FONT_SMALL);
+    }
+
+    // Loading bar
+    spr.fillRect(20, 166, ((W-40) * f) / FR, 2, TH.smeter_bar);
+
+    spr.pushSprite(0, 0);
+    delay(16);
+  }
 }
 
 //
